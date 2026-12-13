@@ -44,8 +44,23 @@ EOT
   }
 }
 
+variable "oci_prefix" {
+  description = "Registry namespace without scheme or trailing slash serving charts and the owned Firezone image. Public surface: ghcr.io/garuda-tunnel."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition = (
+      var.oci_prefix != "" &&
+      !strcontains(var.oci_prefix, "://") &&
+      !endswith(var.oci_prefix, "/")
+    )
+    error_message = "oci_prefix must be a non-empty registry namespace without a scheme or trailing slash, e.g. ghcr.io/garuda-tunnel."
+  }
+}
+
 variable "firezone_image" {
-  description = "Image reference for the firezone Phoenix application container. Empty ⇒ use the chart's pinned digest."
+  description = "Full image reference for the application and MSS-clamp fallback. Empty ⇒ <oci_prefix>/garuda-firezone:<chart_version>; an explicit reference wins."
   type        = string
   default     = ""
 }
@@ -286,9 +301,9 @@ variable "configmaps" {
 }
 
 variable "chart_version" {
-  description = "Pinned OCI chart version (exact semver). Bumped in lockstep with Chart.yaml by release-please."
+  description = "Pinned OCI chart and owned image version (exact semver). Bumped in lockstep with Chart.yaml by CI."
   type        = string
-  default     = "4.0.0" # x-release-please-version
+  default     = "5.0.0" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))

@@ -70,9 +70,26 @@ defmodule FzHttp.MixProject do
       # Auth-related deps
       {:guardian, "~> 2.0"},
       {:guardian_db, "~> 2.0"},
-      {:openid_connect, github: "garuda-tunnel/openid_connect", tag: "v2.0.0"},
-      {:esaml, github: "garuda-tunnel/esaml", tag: "v5.0.0", override: true},
-      {:samly, github: "garuda-tunnel/samly", tag: "v2.0.0"},
+      {
+        :openid_connect,
+        # renovate: datasource=gitlab-tags depName=garuda/openid_connect
+        tag: "v2.0.0",
+        git:
+          "#{System.get_env("SOURCES_PREFIX", "https://github.com/garuda-tunnel")}/openid_connect.git"
+      },
+      {
+        :esaml,
+        # renovate: datasource=gitlab-tags depName=garuda/esaml
+        tag: "v5.0.0",
+        git: "#{System.get_env("SOURCES_PREFIX", "https://github.com/garuda-tunnel")}/esaml.git",
+        override: true
+      },
+      {
+        :samly,
+        # renovate: datasource=gitlab-tags depName=garuda/samly
+        tag: "v2.0.0",
+        git: "#{System.get_env("SOURCES_PREFIX", "https://github.com/garuda-tunnel")}/samly.git"
+      },
       {:ueberauth, "~> 0.7"},
       {:ueberauth_identity, "~> 0.4"},
       {:argon2_elixir, "~> 2.0"},

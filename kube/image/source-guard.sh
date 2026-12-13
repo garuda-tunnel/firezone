@@ -54,11 +54,11 @@ check_toolchain_pin() {
   re_elixir="${want_elixir//./\\.}"
   re_nodejs="${want_nodejs//./\\.}"
 
-  if ! grep -qE "^FROM hexpm/elixir:${re_elixir}-erlang-${re_erlang}-alpine-[0-9]+(\\.[0-9]+)*@sha256:[0-9a-f]{64}( |$)" "$dockerfile"; then
+  if ! grep -qE "^FROM docker[.]io/hexpm/elixir:${re_elixir}-erlang-${re_erlang}-alpine-[0-9]+(\\.[0-9]+)*@sha256:[0-9a-f]{64}( |$)" "$dockerfile"; then
     echo "TOOLCHAIN-PIN Dockerfile builder is not hexpm/elixir:${want_elixir}-erlang:${want_erlang} (per .tool-versions)"
     failures=1
   fi
-  if ! grep -qE "^FROM node:${re_nodejs}-alpine@sha256:[0-9a-f]{64}( |$)" "$dockerfile"; then
+  if ! grep -qE "^FROM docker[.]io/node:${re_nodejs}-alpine@sha256:[0-9a-f]{64}( |$)" "$dockerfile"; then
     echo "TOOLCHAIN-PIN Dockerfile node stage is not node:${want_nodejs}-alpine (per .tool-versions)"
     failures=1
   fi
@@ -67,8 +67,8 @@ check_toolchain_pin() {
   # are compiled against the builder's musl. X.Y of `FROM alpine:X.Y@sha256:`
   # must equal X.Y of the builder's `-alpine-X.Y.Z` tag.
   local builder_alpine runner_alpine
-  builder_alpine="$(sed -n 's/^FROM hexpm\/elixir:.*-alpine-\([0-9][0-9]*\.[0-9][0-9]*\)[0-9.]*@sha256:.*/\1/p' "$dockerfile" | head -1)"
-  runner_alpine="$(sed -n 's/^FROM alpine:\([0-9][0-9]*\.[0-9][0-9]*\)@sha256:.*/\1/p' "$dockerfile" | head -1)"
+  builder_alpine="$(sed -n 's/^FROM docker[.]io\/hexpm\/elixir:.*-alpine-\([0-9][0-9]*\.[0-9][0-9]*\)[0-9.]*@sha256:.*/\1/p' "$dockerfile" | head -1)"
+  runner_alpine="$(sed -n 's/^FROM docker[.]io\/alpine:\([0-9][0-9]*\.[0-9][0-9]*\)@sha256:.*/\1/p' "$dockerfile" | head -1)"
   if [[ -z "$builder_alpine" || -z "$runner_alpine" ]]; then
     echo "TOOLCHAIN-PIN cannot parse builder/runner alpine versions from Dockerfile"
     failures=1

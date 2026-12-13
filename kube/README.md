@@ -11,7 +11,10 @@
   upstream on every change.
 - The four former `firezone/*` git dependencies come from public
   `garuda-tunnel` forks, pinned by tag: `openid_connect`, `esaml`, `samly`,
-  `cidr-elixir` (see `mix.exs` / `apps/*/mix.exs`).
+  `cidr-elixir` (see `mix.exs` / `apps/*/mix.exs`). Source CI and protected
+  release builds select GitLab forks with `SOURCES_PREFIX`; local builds and
+  unprotected MR previews retain public defaults. Job tokens use origin/path-
+  scoped credential helpers, never credential URLs. Committed locks stay public.
 - Toolchain (erlang/elixir/nodejs) is pinned once in
   `kube/image/src/.tool-versions`; `kube/image/Dockerfile` base images match it
   (enforced by `source-guard.sh`). The wireguardex NIF is compiled from source
@@ -30,7 +33,14 @@ kube/image/compat/check.sh fz-local
 upstream-0.7.36 fixtures (Cloak ciphertext, argon2 hash), the wireguardex NIF,
 the chart's mss-clamp nftables ruleset, and the runtime (non-EOL Alpine).
 `make-fixtures.sh` regenerates the fixtures from `firezone/firezone:0.7.36`.
-The same checks run in CI (`image-compat` job) against every pushed dev image.
+GitLab MR gates scan one resolved preview digest (Trivy CRITICAL blocking,
+HIGH advisory) and execute the ciphertext/hash/NIF/runtime checks in services.
+The boot service retains production migrations on PostgreSQL 17 with a
+non-superuser owner, HTTP, admin/token RPC and authenticated configuration
+checks, using the release's shipped sandbox kernel adapters. The shared runner
+cannot grant `NET_ADMIN`/`SYS_MODULE` or a read-only Secret mount: actual
+WireGuard/bootstrap, nft ruleset loading and mount enforcement remain privileged
+release-acceptance checks, not claims made by the service gates.
 
 Deploys the Firezone application stack as one multi-container Kubernetes
 Deployment using an external PostgreSQL database. The chart does not provision
@@ -55,10 +65,11 @@ now injects fabric-level routing via the annotation layer).
 | Variable | Required | Description |
 |---|---|---|
 | `namespace` | yes | Existing namespace, typically `module.garuda_k8s_hub.namespace`. |
+| `oci_prefix` | yes | Registry namespace, no scheme/trailing slash. Selects `<oci_prefix>/charts/firezone` and `<oci_prefix>/garuda-firezone:<chart_version>`. Public: `ghcr.io/garuda-tunnel`. No default. |
 | `name` | no | Deployment name. Default `firezone`. |
 | `database_secret_name` | yes | Existing Secret in the Firezone namespace with keys `host`, `port`, `dbname`, `username`, `password` (CNPG `<cluster>-app` shape). Non-empty DNS-1123 subdomain. The role must own the database and accept password authentication over plain TCP; SSL stays off by default. |
 | `wireguard_private_key` | yes (sensitive) | WireGuard server private key from `wg genkey` (44-char base64 of a clamped 32-byte key, no trailing newline; `trimspace()` a `file()` read). Supply it from the caller's secret store (sops) or a key generated once. Losing it invalidates every issued client config. See [Migrating from 1.x](#migrating-from-1x). |
-| `firezone_image` | no | Image reference for the firezone application container. Empty (default) uses the chart's pinned digest. |
+| `firezone_image` | no | Explicit full application/MSS-clamp fallback image reference. Empty (default) derives it from `oci_prefix` and `chart_version`. External Python OIDC image and direct Helm public defaults are unchanged. |
 | `frr_image` | no | Inert (deprecated). Kept for back-compat; ignored by chart. See Phase 4+5 Decision #5. |
 | `server_fqdn` | yes | External FQDN; both `EXTERNAL_URL` and IngressRoute Host match. |
 | `admin_email` | yes | Initial admin email (`DEFAULT_ADMIN_EMAIL`). |
@@ -109,6 +120,7 @@ module "firezone_kube" {
   }
 
   namespace            = module.garuda_k8s_hub.namespace
+  oci_prefix           = "ghcr.io/garuda-tunnel"
   database_secret_name = "postgres-app"
   firezone_image       = var.fz_firezone_image
   server_fqdn          = local.firezone_facts.server_name

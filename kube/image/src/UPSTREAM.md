@@ -40,6 +40,24 @@ the toolchain pin):
 
 Everything else under `kube/image/src/` must stay byte-identical to upstream.
 
+## Fork source selection
+
+The four Garuda forks keep their original tags (`cidr-elixir`, `samly`,
+`openid_connect`: `v2.0.0`; `esaml`: `v5.0.0`). Manifests use `git:` with
+`SOURCES_PREFIX`, defaulting to `https://github.com/garuda-tunnel`.
+`esaml` remains an explicit override so samly cannot fetch its old public URL
+on the GitLab leg. Hostless `gitlab-tags` annotations select the GitLab projects
+for Renovate.
+
+Source jobs and protected image builds unlock only these four Git locks before
+fetching the selected GitLab tags with their own job token. Source tests compare
+every unrelated lock byte-for-value and verify fetched commits against remote
+tags while denying Garuda-owned GitHub fetches. The committed lock stays public;
+private temporary locks/caches must never be published. Image fetch logs are
+suppressed and origin metadata is rewritten within the dependency RUN layer;
+the shared component additionally scans secret-enabled builds before publishing.
+Standalone contract tests live in `../tests/`, outside this guarded tree.
+
 ## Versions
 
 | Component | Upstream 0.7.36 | Ours | Note |

@@ -19,14 +19,10 @@ locals {
     transit_provider   = var.ospf.transit_provider
   }
 
-  # OIDC reconcile always has an image override; omit an empty Firezone image
-  # so the chart's release-version default wins.
-  images_override = merge(
-    {
-      oidcReconcile = var.oidc_reconcile_image
-    },
-    var.firezone_image == "" ? {} : { firezone = var.firezone_image },
-  )
+  images_override = {
+    oidcReconcile = var.oidc_reconcile_image
+    firezone      = var.firezone_image != "" ? var.firezone_image : "${var.oci_prefix}/garuda-firezone:${var.chart_version}"
+  }
 
   firezone_secrets = {
     guardianSecretKey     = coalesce(try(var.encryption_secrets.guardianSecretKey, null), random_bytes.guardian_secret_key.base64)
@@ -99,8 +95,8 @@ resource "helm_release" "firezone" {
   namespace        = var.namespace
   create_namespace = false
   # Consume the published chart from OCI by an exact pinned version.
-  # Source stays in kube/charts/firezone for release-please / CI / local dev.
-  repository = "oci://ghcr.io/garuda-tunnel/charts"
+  # Source stays in kube/charts/firezone for CI / local dev.
+  repository = "oci://${var.oci_prefix}/charts"
   chart      = "firezone"
   version    = var.chart_version
 

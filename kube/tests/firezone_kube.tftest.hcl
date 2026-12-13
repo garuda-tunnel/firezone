@@ -2,6 +2,7 @@ mock_provider "helm" {}
 mock_provider "kubernetes" {}
 
 variables {
+  oci_prefix           = "ghcr.io/garuda-tunnel"
   database_secret_name = "postgres-app"
   namespace            = "garuda"
   name                 = "firezone"
@@ -44,6 +45,59 @@ run "chart_resolves_from_oci" {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", helm_release.firezone.version))
     error_message = "helm_release.version must be an exact semver from var.chart_version"
   }
+}
+
+# The registry selector must move the owned chart and both Firezone consumers,
+# not the external Python sidecar. Explicit image references still win.
+run "alternate_registry_selects_chart_and_firezone_image" {
+  command = plan
+  variables {
+    oci_prefix     = "registry.example.net/garuda"
+    firezone_image = ""
+    chart_version  = "5.0.0"
+  }
+  assert {
+    condition     = helm_release.firezone.repository == "oci://registry.example.net/garuda/charts"
+    error_message = "the chart must use the selected registry"
+  }
+  assert {
+    condition     = yamldecode(helm_release.firezone.values[0]).images.firezone == "registry.example.net/garuda/garuda-firezone:5.0.0"
+    error_message = "the application and MSS-clamp fallback must use the selected release image"
+  }
+  assert {
+    condition     = yamldecode(helm_release.firezone.values[0]).images.oidcReconcile == "python:3.12-slim-bookworm"
+    error_message = "the external Python image must not be relocated"
+  }
+}
+
+run "explicit_image_override_wins" {
+  command = plan
+  variables {
+    oci_prefix     = "registry.example.net/garuda"
+    firezone_image = "registry.example.net/custom/firezone:1.2.3"
+  }
+  assert {
+    condition     = yamldecode(helm_release.firezone.values[0]).images.firezone == "registry.example.net/custom/firezone:1.2.3"
+    error_message = "an explicit application image must win"
+  }
+}
+
+run "oci_prefix_rejects_empty" {
+  command = plan
+  variables { oci_prefix = "" }
+  expect_failures = [var.oci_prefix]
+}
+
+run "oci_prefix_rejects_scheme" {
+  command = plan
+  variables { oci_prefix = "oci://registry.example.net/garuda" }
+  expect_failures = [var.oci_prefix]
+}
+
+run "oci_prefix_rejects_trailing_slash" {
+  command = plan
+  variables { oci_prefix = "registry.example.net/garuda/" }
+  expect_failures = [var.oci_prefix]
 }
 
 # Database connection values belong to the namespace-local contract Secret,

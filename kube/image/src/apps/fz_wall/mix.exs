@@ -40,7 +40,13 @@ defmodule FzWall.MixProject do
   defp deps do
     [
       {:fz_http, in_umbrella: true},
-      {:cidr, github: "garuda-tunnel/cidr-elixir", tag: "v2.0.0"}
+      {
+        :cidr,
+        # renovate: datasource=gitlab-tags depName=garuda/cidr-elixir
+        tag: "v2.0.0",
+        git:
+          "#{System.get_env("SOURCES_PREFIX", "https://github.com/garuda-tunnel")}/cidr-elixir.git"
+      }
     ]
   end
 end

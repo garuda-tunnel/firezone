@@ -94,12 +94,22 @@ for scenario in default with-ospf oidc; do
     continue
   fi
 
-  if ! diff -u "${golden}" <(printf '%s\n' "${out}"); then
+  # Helm versions differ in empty-document separators, not rendered resources.
+  if ! diff -u <(grep -v -E '^[[:space:]]*(---)?[[:space:]]*$' "${golden}") <(printf '%s\n' "${out}" | grep -v -E '^[[:space:]]*(---)?[[:space:]]*$'); then
     echo "golden mismatch for ${scenario}" >&2
     exit 1
   fi
 
   echo "ok: ${scenario}"
+done
+
+# The module supplies images.firezone; the MSS sidecar must inherit it too.
+selected="$(helm template firezone "${CHART_DIR}" -f "${SCRIPT_DIR}/values-default.yaml" \
+  --set images.firezone=registry.example.net/garuda/garuda-firezone:5.0.0)"
+for container in firezone mss-clamp; do
+  actual="$(printf '%s\n' "${selected}" | yq "select(.kind == \"Deployment\") | .spec.template.spec.containers[] | select(.name == \"${container}\") | .image")"
+  [[ "${actual}" == registry.example.net/garuda/garuda-firezone:5.0.0 ]] \
+    || { echo "FAIL: ${container} did not inherit the selected Firezone image"; exit 1; }
 done
 
 # --- Terraform-owned credentials Secret contract (issue #60) ---
