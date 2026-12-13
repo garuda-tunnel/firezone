@@ -1,9 +1,14 @@
 #!/bin/sh
 # The private fetch and removal of its metadata occur within the same layer.
 set -eu
-if [ -z "${SOURCES_PREFIX:-}" ]; then
+# Only protected release builds mount the credential; its host is the private
+# origin, so the origin never enters build args, history or logs.
+if [ ! -r /run/secrets/git_credentials ]; then
   exec mix deps.get --only "$MIX_ENV"
 fi
+host=$(sed -n 's/^host=//p' /run/secrets/git_credentials)
+[ -n "$host" ] || { echo "git_credentials has no host" >&2; exit 1; }
+export SOURCES_PREFIX="https://$host/garuda"
 export GIT_CONFIG_COUNT=3
 export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=
 export GIT_CONFIG_KEY_1="credential.$SOURCES_PREFIX/.useHttpPath" GIT_CONFIG_VALUE_1=true

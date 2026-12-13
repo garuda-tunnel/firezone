@@ -28,7 +28,6 @@ COPY src/apps/fz_vpn/mix.exs ./apps/fz_vpn/mix.exs
 COPY src/apps/fz_wall/mix.exs ./apps/fz_wall/mix.exs
 
 COPY git-credentials.sh fetch-deps.sh ./
-ARG SOURCES_PREFIX
 RUN --mount=type=secret,id=git_credentials sh /app/fetch-deps.sh
 RUN mkdir config
 
