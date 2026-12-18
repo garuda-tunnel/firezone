@@ -303,7 +303,7 @@ variable "configmaps" {
 variable "chart_version" {
   description = "Pinned OCI chart and owned image version (exact semver). Bumped in lockstep with Chart.yaml by CI."
   type        = string
-  default     = "5.0.3" # x-release-version
+  default     = "5.0.4" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))

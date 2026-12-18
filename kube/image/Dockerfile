@@ -82,7 +82,7 @@ COPY src/rel rel
 RUN unset SOURCES_PREFIX; mix release
 
 # ── Runner: same alpine minor as the builder (3.22) ─────────────────────────
-FROM docker.io/alpine:3.22@sha256:dc92f017beea8e7f43263073d717f7bc011228c95d5312e440deb4d035bb4eec
+FROM docker.io/alpine:3.22@sha256:9db2934886712d877c932e07249c75a59e6ca27adfbccc05261987a17bef2d63
 
 # nftables: firezone rule engine + the mss-clamp sidecar reuses this image's nft.
 # libstdc++/ncurses-libs: BEAM runtime. openssl: crypto + `openssl req` in
