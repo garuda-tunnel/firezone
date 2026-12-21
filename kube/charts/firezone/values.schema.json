@@ -31,6 +31,7 @@
     "wireguardIpv4Masquerade": { "type": "boolean" },
     "wireguardIpv6Masquerade": { "type": "boolean" },
     "wgListenPort":     { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "wireguardMtu":     { "type": "integer", "minimum": 1280, "maximum": 1500 },
     "telemetryEnabled": { "type": "boolean" },
     "maxDevicesPerUser": { "type": "integer", "minimum": 0, "maximum": 100 },
     "gatewayRef": {

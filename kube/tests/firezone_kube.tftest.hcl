@@ -392,8 +392,13 @@ run "mtu_policy_site_mtu_derives_values" {
   }
 
   assert {
-    condition     = local.fixed_mss == 1240
-    error_message = "firezone must clamp to min(effective_mtu, firezone_client_mtu) - 40"
+    condition     = local.fixed_mss == 1290
+    error_message = "site_mtu must derive fixed_mss = site_mtu - 40 (1290)"
+  }
+
+  assert {
+    condition     = strcontains(helm_release.firezone.values[0], "\"wireguardMtu\": 1330")
+    error_message = "wg-firezone and the client configs must get effective_mtu (wireguardMtu 1330)"
   }
 }
 
@@ -414,8 +419,8 @@ run "mtu_policy_helm_values_propagate" {
   }
 
   assert {
-    condition     = strcontains(helm_release.firezone.values[0], "\"fixedMss\": 1240")
-    error_message = "rendered values must include mtuPolicy.fixedMss: 1240 for site_mtu=1330"
+    condition     = strcontains(helm_release.firezone.values[0], "\"fixedMss\": 1290")
+    error_message = "rendered values must include mtuPolicy.fixedMss: 1290 for site_mtu=1330"
   }
 
   assert {
@@ -506,9 +511,9 @@ run "nonempty_firezone_image_overrides" {
   }
 }
 
-run "mtu_policy_explicit_override_caps_to_firezone_client_mtu" {
-  # explicit override with effective_mtu=1380, fixed_mss=1340: Firezone inner cap
-  # (firezone_client_mtu default 1280) caps result to 1280-40=1240.
+run "mtu_policy_explicit_override_honored" {
+  # explicit override with effective_mtu=1380, fixed_mss=1340: both reach the
+  # chart as given (wg-firezone runs at effective_mtu, so no Firezone cap).
   command = plan
 
   variables {
@@ -524,19 +529,19 @@ run "mtu_policy_explicit_override_caps_to_firezone_client_mtu" {
   }
 
   assert {
-    condition     = local.fixed_mss == 1240
-    error_message = "explicit fixed_mss=1340 must be capped by firezone_client_mtu(1280)-40=1240"
+    condition     = strcontains(helm_release.firezone.values[0], "\"fixedMss\": 1340")
+    error_message = "explicit fixed_mss=1340 must appear as mtuPolicy.fixedMss in helm values"
   }
 
   assert {
-    condition     = strcontains(helm_release.firezone.values[0], "\"fixedMss\": 1240")
-    error_message = "capped fixed_mss=1240 must appear as mtuPolicy.fixedMss in helm values"
+    condition     = strcontains(helm_release.firezone.values[0], "\"wireguardMtu\": 1380")
+    error_message = "explicit effective_mtu=1380 must reach the chart as wireguardMtu"
   }
 }
 
 run "mtu_policy_explicit_override_low_fixed_mss_honored" {
-  # explicit override with effective_mtu=1280, fixed_mss=1200: policy value(1200)
-  # is already below firezone_client_mtu(1280)-40=1240, so 1200 is honored.
+  # explicit override with effective_mtu=1280, fixed_mss=1200: below
+  # effective_mtu - 40, so 1200 is honored as given.
   command = plan
 
   variables {

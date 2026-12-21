@@ -16,6 +16,8 @@ data:
   WIREGUARD_IPV4_ADDRESS: {{ .Values.wireguardIpv4Address | quote }}
   FZ_PORT: "13000"
   WIREGUARD_PORT: {{ .Values.wgListenPort | quote }}
+  WIREGUARD_MTU: {{ .Values.wireguardMtu | quote }}
+  DEFAULT_CLIENT_MTU: {{ .Values.wireguardMtu | quote }}
   PHOENIX_SECURE_COOKIES: "true"
   TELEMETRY_ENABLED: {{ .Values.telemetryEnabled | quote }}
   MAX_DEVICES_PER_USER: {{ .Values.maxDevicesPerUser | quote }}

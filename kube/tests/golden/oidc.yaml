@@ -22,6 +22,8 @@ data:
   WIREGUARD_IPV4_ADDRESS: "198.51.100.129"
   FZ_PORT: "13000"
   WIREGUARD_PORT: "51620"
+  WIREGUARD_MTU: "1280"
+  DEFAULT_CLIENT_MTU: "1280"
   PHOENIX_SECURE_COOKIES: "true"
   TELEMETRY_ENABLED: "false"
   MAX_DEVICES_PER_USER: "100"
@@ -344,7 +346,7 @@ spec:
         garuda.managed-by: helm
         net.garuda-tunnel/profile: oidc-guest
       annotations:
-        checksum/env: cd8285fb4cf6177c7ab85140c2eb4338b74d2c1d9bf6585c1a1cd829f5f05d21
+        checksum/env: 5dc3045edbe6aca60ff7bc08ea35670ecde4471c19d7800805c5ee22746ca7d2
         checksum/oidc-reconcile: d35b6591eec3a05f90852aafac6dcffe9d1a9f9648d56b414dcc7c9f891d910c
         net.garuda-tunnel/router-id: 198.51.100.22
     spec:

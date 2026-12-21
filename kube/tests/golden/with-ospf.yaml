@@ -22,6 +22,8 @@ data:
   WIREGUARD_IPV4_ADDRESS: "198.51.100.129"
   FZ_PORT: "13000"
   WIREGUARD_PORT: "51620"
+  WIREGUARD_MTU: "1280"
+  DEFAULT_CLIENT_MTU: "1280"
   PHOENIX_SECURE_COOKIES: "true"
   TELEMETRY_ENABLED: "false"
   MAX_DEVICES_PER_USER: "100"
@@ -92,7 +94,7 @@ spec:
         app.kubernetes.io/part-of: garuda
         garuda.managed-by: helm
       annotations:
-        checksum/env: cd8285fb4cf6177c7ab85140c2eb4338b74d2c1d9bf6585c1a1cd829f5f05d21
+        checksum/env: 5dc3045edbe6aca60ff7bc08ea35670ecde4471c19d7800805c5ee22746ca7d2
     spec:
       restartPolicy: Always
       # Match the existing docker-compose stack's sysctls. All three are

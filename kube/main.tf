@@ -1,12 +1,9 @@
 locals {
   effective_mtu = var.mtu_policy.site_mtu != null ? var.mtu_policy.site_mtu : var.mtu_policy.effective_mtu
-  # policy_fixed_mss: base MSS from the policy before applying the Firezone inner cap.
   # In site mode: site_mtu - 40. In explicit mode: the caller-supplied fixed_mss.
-  policy_fixed_mss = var.mtu_policy.site_mtu != null ? var.mtu_policy.site_mtu - 40 : var.mtu_policy.fixed_mss
-  # fixed_mss: cap policy_fixed_mss to firezone_client_mtu - 40. Firezone manages
-  # wg-firezone at a fixed MTU (default 1280) that Garuda cannot change, so the
-  # inbound MSS clamp must not exceed that interface's capacity.
-  fixed_mss = min(local.policy_fixed_mss, var.firezone_client_mtu - 40)
+  # wg-firezone and the client configs get effective_mtu (wireguardMtu), so the
+  # clamp needs no separate Firezone cap.
+  fixed_mss = var.mtu_policy.site_mtu != null ? var.mtu_policy.site_mtu - 40 : var.mtu_policy.fixed_mss
   # mss_clamp_enabled defaults to true via optional(bool, true) in the policy type.
   mss_clamp_enabled = var.mtu_policy.mss_clamp_enabled
 
@@ -119,6 +116,7 @@ resource "helm_release" "firezone" {
       wireguardIpv4Masquerade = var.wireguard_ipv4_masquerade
       wireguardIpv6Masquerade = var.wireguard_ipv6_masquerade
       wgListenPort            = var.wg_listen_port
+      wireguardMtu            = local.effective_mtu
       gatewayRef = {
         name      = var.gateway_ref.name
         namespace = var.gateway_ref.namespace

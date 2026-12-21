@@ -16,6 +16,10 @@ wireguardIpv4Address: ""
 wireguardIpv4Masquerade: false
 wireguardIpv6Masquerade: false
 wgListenPort: 51620
+# MTU of wg-firezone (WIREGUARD_MTU, read by the image's bootstrap) and of the
+# client configs Firezone generates (DEFAULT_CLIENT_MTU: the env value wins over
+# the portal setting). The module passes the site's effective_mtu.
+wireguardMtu: 1280
 # Firezone telemetry phone-home (TELEMETRY_ENABLED, upstream default true).
 # Disabled by default: a private VPN topology must not call out to
 # ping.firez.one. Leaving it on produces a harmless but noisy

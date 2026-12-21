@@ -303,7 +303,7 @@ variable "configmaps" {
 variable "chart_version" {
   description = "Pinned OCI chart and owned image version (exact semver). Bumped in lockstep with Chart.yaml by CI."
   type        = string
-  default     = "5.0.4" # x-release-version
+  default     = "6.0.0" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))
@@ -312,7 +312,7 @@ variable "chart_version" {
 }
 
 variable "mtu_policy" {
-  description = "Site MTU/MSS policy. site_mtu derives effective_mtu and fixed_mss; otherwise effective_mtu and fixed_mss must be supplied explicitly. Rendered fixed_mss is further capped to firezone_client_mtu - 40 because wg-firezone has its own inner MTU that Garuda does not control."
+  description = "Site MTU/MSS policy. site_mtu derives effective_mtu and fixed_mss; otherwise effective_mtu and fixed_mss must be supplied explicitly. effective_mtu is also the MTU of wg-firezone and of every client config Firezone generates."
   nullable    = false
 
   type = object({
@@ -364,14 +364,4 @@ variable "mtu_policy" {
   }
 }
 
-variable "firezone_client_mtu" {
-  description = "Observed MTU of Firezone-managed wg-firezone client interface. Garuda does not configure this MTU; it only uses it to derive safe fixed MSS."
-  type        = number
-  default     = 1280
-
-  validation {
-    condition     = var.firezone_client_mtu >= 1280 && var.firezone_client_mtu <= 1420
-    error_message = "firezone_client_mtu must be between 1280 and 1420."
-  }
-}
 
