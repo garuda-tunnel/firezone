@@ -74,6 +74,36 @@ spec:
         {{- end }}
         - name: clamp-ready
           emptyDir: {}
+      initContainers:
+        # Installs the Postgres trigger that rejects a device MTU above the site
+        # ceiling (see files/garuda_device_mtu_guard.exs). Runs the release in
+        # eval mode only: bin/bootstrap (WireGuard interface) is not sourced.
+        # The ceiling is part of this pod template, and it also changes the
+        # checksum/env annotation, so a policy change always rolls the pod and
+        # this container re-applies it.
+        - name: device-mtu-guard
+          image: {{ .Values.images.firezone | default (printf "ghcr.io/garuda-tunnel/garuda-firezone:%s" .Chart.Version) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/app/bin/firezone", "eval"]
+          args:
+            - |
+{{ .Files.Get "files/garuda_device_mtu_guard.exs" | indent 14 }}
+          env:
+            {{- include "firezone.databaseEnv" . | trim | nindent 12 }}
+            - name: GARUDA_DEVICE_MTU_CEILING
+              value: {{ int .Values.wireguardMtu | quote }}
+            # runtime.exs insists the SAML files exist and only checks their
+            # extension; eval never reads them, and bin/bootstrap (which
+            # generates them) is deliberately not run here.
+            - name: SAML_CERTFILE_PATH
+              value: /etc/ssl/cert.pem
+            - name: SAML_KEYFILE_PATH
+              value: /etc/ssl/cert.pem
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.name }}-env
+            - secretRef:
+                name: {{ .Values.credentialsSecretName }}
       containers:
         - name: firezone
           image: {{ .Values.images.firezone | default (printf "ghcr.io/garuda-tunnel/garuda-firezone:%s" .Chart.Version) | quote }}

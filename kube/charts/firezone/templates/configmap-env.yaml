@@ -21,6 +21,7 @@ data:
   PHOENIX_SECURE_COOKIES: "true"
   TELEMETRY_ENABLED: {{ .Values.telemetryEnabled | quote }}
   MAX_DEVICES_PER_USER: {{ .Values.maxDevicesPerUser | quote }}
+  ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION: {{ .Values.allowUnprivilegedDeviceConfiguration | quote }}
   WIREGUARD_IPV4_MASQUERADE: {{ .Values.wireguardIpv4Masquerade | quote }}
   WIREGUARD_IPV6_MASQUERADE: {{ .Values.wireguardIpv6Masquerade | quote }}
   # WireGuard server key: Firezone reads it from the file the wg-key volume

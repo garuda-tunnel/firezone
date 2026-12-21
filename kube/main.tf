@@ -1,8 +1,8 @@
 locals {
   effective_mtu = var.mtu_policy.site_mtu != null ? var.mtu_policy.site_mtu : var.mtu_policy.effective_mtu
   # In site mode: site_mtu - 40. In explicit mode: the caller-supplied fixed_mss.
-  # wg-firezone and the client configs get effective_mtu (wireguardMtu), so the
-  # clamp needs no separate Firezone cap.
+  # wg-firezone and the client configs get effective_mtu (wireguardMtu), and the
+  # chart refuses per-device MTUs above it, so the clamp needs no separate Firezone cap.
   fixed_mss = var.mtu_policy.site_mtu != null ? var.mtu_policy.site_mtu - 40 : var.mtu_policy.fixed_mss
   # mss_clamp_enabled defaults to true via optional(bool, true) in the policy type.
   mss_clamp_enabled = var.mtu_policy.mss_clamp_enabled

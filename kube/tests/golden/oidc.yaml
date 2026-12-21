@@ -27,6 +27,7 @@ data:
   PHOENIX_SECURE_COOKIES: "true"
   TELEMETRY_ENABLED: "false"
   MAX_DEVICES_PER_USER: "100"
+  ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION: "false"
   WIREGUARD_IPV4_MASQUERADE: "false"
   WIREGUARD_IPV6_MASQUERADE: "false"
   # WireGuard server key: Firezone reads it from the file the wg-key volume
@@ -346,7 +347,7 @@ spec:
         garuda.managed-by: helm
         net.garuda-tunnel/profile: oidc-guest
       annotations:
-        checksum/env: 5dc3045edbe6aca60ff7bc08ea35670ecde4471c19d7800805c5ee22746ca7d2
+        checksum/env: 9441ed85c2e4d15b6d625ed5031b3cf70060c0eb00cea71433b4bb226fde11dc
         checksum/oidc-reconcile: d35b6591eec3a05f90852aafac6dcffe9d1a9f9648d56b414dcc7c9f891d910c
         net.garuda-tunnel/router-id: 198.51.100.22
     spec:
@@ -385,6 +386,108 @@ spec:
             name: firezone-oidc-reconcile
         - name: clamp-ready
           emptyDir: {}
+      initContainers:
+        # Installs the Postgres trigger that rejects a device MTU above the site
+        # ceiling (see files/garuda_device_mtu_guard.exs). Runs the release in
+        # eval mode only: bin/bootstrap (WireGuard interface) is not sourced.
+        # The ceiling is part of this pod template, and it also changes the
+        # checksum/env annotation, so a policy change always rolls the pod and
+        # this container re-applies it.
+        - name: device-mtu-guard
+          image: "ghcr.io/garuda-tunnel/garuda-firezone:latest"
+          imagePullPolicy: IfNotPresent
+          command: ["/app/bin/firezone", "eval"]
+          args:
+            - |
+              # Run by the `device-mtu-guard` initContainer: `firezone eval <this file>`.
+              # Refuses any device that sets its own MTU (use_default_mtu = false) to a
+              # value above the site ceiling or to none. Firezone renders such a device's
+              # own MTU (or omits the MTU line when it is NULL) into the client config, which
+              # DEFAULT_CLIENT_MTU does not cover, and the config is rendered from the
+              # freshly inserted struct, so the database must refuse the write: clamping the
+              # stored row would not change the config the user receives. A lower explicit
+              # MTU is allowed. Rows using the default are never touched.
+              #
+              # The ceiling is bound to an integer first, so the only thing interpolated
+              # into the DDL below (Postgres takes no bind parameters in DDL) is a number.
+              ceiling = "GARUDA_DEVICE_MTU_CEILING" |> System.fetch_env!() |> String.to_integer()
+              
+              # `devices` must exist on a fresh database before the trigger can attach.
+              FzHttp.Release.migrate()
+              
+              statements = [
+                """
+                CREATE OR REPLACE FUNCTION garuda_guard_device_mtu() RETURNS trigger
+                LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF NEW.use_default_mtu IS FALSE AND (NEW.mtu IS NULL OR NEW.mtu > #{ceiling}) THEN
+                    RAISE EXCEPTION 'device MTU % is not allowed: the site MTU is %',
+                      COALESCE(NEW.mtu::text, '(empty)'), #{ceiling}
+                      USING ERRCODE = 'check_violation',
+                            HINT = 'Use the default MTU, or set an MTU of at most #{ceiling}.';
+                  END IF;
+                  RETURN NEW;
+                END
+                $$
+                """,
+                """
+                CREATE OR REPLACE TRIGGER garuda_guard_device_mtu
+                BEFORE INSERT OR UPDATE ON devices
+                FOR EACH ROW EXECUTE FUNCTION garuda_guard_device_mtu()
+                """,
+                # Normalize rows that predate the guard (or a previous, higher ceiling). Runs
+                # after the trigger exists and sets a compliant value, so the guard accepts it.
+                """
+                UPDATE devices SET mtu = #{ceiling}
+                WHERE use_default_mtu IS FALSE AND (mtu IS NULL OR mtu > #{ceiling})
+                """
+              ]
+              
+              {:ok, _, _} =
+                Ecto.Migrator.with_repo(FzHttp.Repo, fn repo ->
+                  Enum.each(statements, &Ecto.Adapters.SQL.query!(repo, &1))
+                end)
+              
+          env:
+            - name: DATABASE_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: "postgres-app"
+                  key: "host"
+            - name: DATABASE_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: "postgres-app"
+                  key: "port"
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: "postgres-app"
+                  key: "dbname"
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: "postgres-app"
+                  key: "username"
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "postgres-app"
+                  key: "password"
+            - name: GARUDA_DEVICE_MTU_CEILING
+              value: "1280"
+            # runtime.exs insists the SAML files exist and only checks their
+            # extension; eval never reads them, and bin/bootstrap (which
+            # generates them) is deliberately not run here.
+            - name: SAML_CERTFILE_PATH
+              value: /etc/ssl/cert.pem
+            - name: SAML_KEYFILE_PATH
+              value: /etc/ssl/cert.pem
+          envFrom:
+            - configMapRef:
+                name: firezone-env
+            - secretRef:
+                name: firezone-credentials
       containers:
         - name: firezone
           image: "ghcr.io/garuda-tunnel/garuda-firezone:latest"

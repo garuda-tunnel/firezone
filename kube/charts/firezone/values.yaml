@@ -18,7 +18,11 @@ wireguardIpv6Masquerade: false
 wgListenPort: 51620
 # MTU of wg-firezone (WIREGUARD_MTU, read by the image's bootstrap) and of the
 # client configs Firezone generates (DEFAULT_CLIENT_MTU: the env value wins over
-# the portal setting). The module passes the site's effective_mtu.
+# the portal setting). A device that sets its own MTU above this value is
+# refused by a Postgres trigger the device-mtu-guard initContainer installs
+# (the generated client config is rendered from the inserted struct, so the
+# write must fail rather than be corrected). The module passes the site's
+# effective_mtu.
 wireguardMtu: 1280
 # Firezone telemetry phone-home (TELEMETRY_ENABLED, upstream default true).
 # Disabled by default: a private VPN topology must not call out to
@@ -34,6 +38,16 @@ telemetryEnabled: false
 # the Terraform module on purpose -- same treatment as telemetryEnabled: an
 # opinionated chart-level constant, not a per-stand knob.
 maxDevicesPerUser: 100
+# Firezone ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION (env beats the portal
+# setting, which becomes read-only). Gates the :configure device permission
+# (FzHttp.Devices.Authorizer; checked in Devices.create_device_for_user): when
+# false only admins can apply Firezone's configure_changeset, so a device of an
+# unprivileged user always keeps use_default_{mtu,dns,endpoint,allowed_ips,
+# persistent_keepalive} = true and gets the site defaults (the UI hides the
+# form). Required so only an admin can ever set a per-device MTU, which the
+# device-mtu-guard trigger bounds. Chart-level constant, same treatment as
+# telemetryEnabled: not a per-stand knob.
+allowUnprivilegedDeviceConfiguration: false
 # Required: consumer module supplies via var.gateway_ref. Both empty
 # strings combined with the schema's minLength fail fast.
 gatewayRef:

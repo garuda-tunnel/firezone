@@ -240,3 +240,47 @@ for removed in adminPassword secrets.wireguardPrivateKey oidc.providers; do
 done
 
 echo "ok: wireguard key mount + firezone-data emptyDir + schema"
+
+# --- Per-device MTU guard (issue #71): the device-mtu-guard initContainer ---
+# A device with its own MTU bypasses DEFAULT_CLIENT_MTU, so a Postgres trigger
+# installed by this initContainer rejects one above wireguardMtu. The ceiling must be
+# the value the chart was given (not a baked-in one), and the container must
+# connect to the same database with the same application env as the server.
+guard_out="$(helm template firezone "${CHART_DIR}" --namespace garuda -f "${SCRIPT_DIR}/values-default.yaml" --set wireguardMtu=1350)"
+guard() { echo "${guard_out}" | yq "select(.kind == \"Deployment\")" | yq ".spec.template.spec.initContainers[] | select(.name == \"device-mtu-guard\") | $1"; }
+
+[[ "$(guard '.env[] | select(.name == "GARUDA_DEVICE_MTU_CEILING") | .value')" == "1350" ]] \
+  || { echo "FAIL: device-mtu-guard ceiling must be wireguardMtu (1350)" >&2; exit 1; }
+
+for field in image envFrom; do
+  guard_val="$(guard ".${field} | tojson(0)")"
+  app_val="$(echo "${guard_out}" | yq 'select(.kind == "Deployment")' | yq ".spec.template.spec.containers[] | select(.name == \"firezone\") | .${field} | tojson(0)")"
+  [[ "${guard_val}" == "${app_val}" ]] \
+    || { echo "FAIL: device-mtu-guard ${field} must equal the firezone container's: ${guard_val} vs ${app_val}" >&2; exit 1; }
+done
+
+for pair in HOST:host PORT:port NAME:dbname USER:username PASSWORD:password; do
+  actual="$(guard ".env[] | select(.name == \"DATABASE_${pair%%:*}\") | .valueFrom.secretKeyRef | tojson(0)")"
+  [[ "${actual}" == "{\"name\":\"postgres-app\",\"key\":\"${pair#*:}\"}" ]] \
+    || { echo "FAIL: device-mtu-guard DATABASE_${pair%%:*} must reference postgres-app/${pair#*:}: ${actual}" >&2; exit 1; }
+done
+
+# The pod must roll when the ceiling changes so the container re-applies it.
+guard_default="$(helm template firezone "${CHART_DIR}" --namespace garuda -f "${SCRIPT_DIR}/values-default.yaml" --set wireguardMtu=1280 \
+  | yq 'select(.kind == "Deployment")' | yq '.spec.template | [.metadata.annotations."checksum/env", (.spec.initContainers | tojson(0))] | tojson(0)')"
+guard_raised="$(echo "${guard_out}" | yq 'select(.kind == "Deployment")' | yq '.spec.template | [.metadata.annotations."checksum/env", (.spec.initContainers | tojson(0))] | tojson(0)')"
+[[ "${guard_default}" != "${guard_raised}" ]] \
+  || { echo "FAIL: changing wireguardMtu must change the pod template" >&2; exit 1; }
+
+
+# Only admins may set a per-device MTU (create_device_for_user applies
+# configure_changeset only with the :configure permission, which this env
+# withholds from unprivileged users). The chart default must be "false" and the
+# value must be threaded through, not hardcoded.
+[[ "$(echo "${guard_out}" | yq 'select(.kind == "ConfigMap" and .metadata.name == "firezone-env") | .data.ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION')" == "false" ]] \
+  || { echo "FAIL: ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION must default to false in firezone-env" >&2; exit 1; }
+[[ "$(helm template firezone "${CHART_DIR}" -f "${SCRIPT_DIR}/values-default.yaml" --set allowUnprivilegedDeviceConfiguration=true \
+  | yq 'select(.kind == "ConfigMap" and .metadata.name == "firezone-env") | .data.ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION')" == "true" ]] \
+  || { echo "FAIL: allowUnprivilegedDeviceConfiguration must reach ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION" >&2; exit 1; }
+
+echo "ok: device-mtu-guard initContainer carries wireguardMtu, same image/env as firezone; unprivileged configuration off"
