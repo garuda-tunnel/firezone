@@ -18,11 +18,10 @@ wireguardIpv6Masquerade: false
 wgListenPort: 51620
 # MTU of wg-firezone (WIREGUARD_MTU, read by the image's bootstrap) and of the
 # client configs Firezone generates (DEFAULT_CLIENT_MTU: the env value wins over
-# the portal setting). A device that sets its own MTU above this value is
-# refused by a Postgres trigger the device-mtu-guard initContainer installs
-# (the generated client config is rendered from the inserted struct, so the
-# write must fail rather than be corrected). The module passes the site's
-# effective_mtu.
+# the portal setting) for devices on the default MTU. An admin-set device MTU
+# above this value (or empty) is refused by the Postgres trigger the
+# device-mtu-guard initContainer installs: see docs/workarounds.md (also the
+# rollback). The module passes the site's effective_mtu.
 wireguardMtu: 1280
 # Firezone telemetry phone-home (TELEMETRY_ENABLED, upstream default true).
 # Disabled by default: a private VPN topology must not call out to
@@ -44,8 +43,9 @@ maxDevicesPerUser: 100
 # false only admins can apply Firezone's configure_changeset, so a device of an
 # unprivileged user always keeps use_default_{mtu,dns,endpoint,allowed_ips,
 # persistent_keepalive} = true and gets the site defaults (the UI hides the
-# form). Required so only an admin can ever set a per-device MTU, which the
-# device-mtu-guard trigger bounds. Chart-level constant, same treatment as
+# form). Only an admin can then set a per-device MTU, which the
+# device-mtu-guard trigger bounds. Devices that already store overrides keep
+# them (README, "Device configuration"). Chart-level constant, same treatment as
 # telemetryEnabled: not a per-stand knob.
 allowUnprivilegedDeviceConfiguration: false
 # Required: consumer module supplies via var.gateway_ref. Both empty

@@ -252,6 +252,12 @@ guard() { echo "${guard_out}" | yq "select(.kind == \"Deployment\")" | yq ".spec
 [[ "$(guard '.env[] | select(.name == "GARUDA_DEVICE_MTU_CEILING") | .value')" == "1350" ]] \
   || { echo "FAIL: device-mtu-guard ceiling must be wireguardMtu (1350)" >&2; exit 1; }
 
+# boot-smoke proves the app honours DEFAULT_CLIENT_MTU; this proves the chart sets it.
+for var in DEFAULT_CLIENT_MTU WIREGUARD_MTU; do
+  [[ "$(echo "${guard_out}" | yq "select(.kind == \"ConfigMap\" and .metadata.name == \"firezone-env\") | .data.${var}")" == "1350" ]] \
+    || { echo "FAIL: firezone-env ${var} must be wireguardMtu (1350)" >&2; exit 1; }
+done
+
 for field in image envFrom; do
   guard_val="$(guard ".${field} | tojson(0)")"
   app_val="$(echo "${guard_out}" | yq 'select(.kind == "Deployment")' | yq ".spec.template.spec.containers[] | select(.name == \"firezone\") | .${field} | tojson(0)")"

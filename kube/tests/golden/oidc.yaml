@@ -387,12 +387,10 @@ spec:
         - name: clamp-ready
           emptyDir: {}
       initContainers:
-        # Installs the Postgres trigger that rejects a device MTU above the site
-        # ceiling (see files/garuda_device_mtu_guard.exs). Runs the release in
-        # eval mode only: bin/bootstrap (WireGuard interface) is not sourced.
-        # The ceiling is part of this pod template, and it also changes the
-        # checksum/env annotation, so a policy change always rolls the pod and
-        # this container re-applies it.
+        # Deliberate workaround, see docs/workarounds.md (why, lifecycle,
+        # rollback: the trigger outlives this container). Runs
+        # files/garuda_device_mtu_guard.exs in eval mode only: bin/bootstrap
+        # (WireGuard interface) is not sourced.
         - name: device-mtu-guard
           image: "ghcr.io/garuda-tunnel/garuda-firezone:latest"
           imagePullPolicy: IfNotPresent
@@ -400,13 +398,11 @@ spec:
           args:
             - |
               # Run by the `device-mtu-guard` initContainer: `firezone eval <this file>`.
-              # Refuses any device that sets its own MTU (use_default_mtu = false) to a
-              # value above the site ceiling or to none. Firezone renders such a device's
-              # own MTU (or omits the MTU line when it is NULL) into the client config, which
-              # DEFAULT_CLIENT_MTU does not cover, and the config is rendered from the
-              # freshly inserted struct, so the database must refuse the write: clamping the
-              # stored row would not change the config the user receives. A lower explicit
-              # MTU is allowed. Rows using the default are never touched.
+              # Installs a Postgres trigger that refuses a device whose own MTU
+              # (use_default_mtu = false) is empty or above the site ceiling, and normalizes
+              # such existing rows. Deliberate workaround; why it is a database trigger, the
+              # lifecycle and the removal SQL are in docs/workarounds.md. Rows on the default
+              # MTU are never touched; a lower explicit MTU is allowed.
               #
               # Dollar quoting uses a named tag: the file is a container arg, and Kubernetes
               # turns a doubled dollar sign in args into a single one.

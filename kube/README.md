@@ -142,6 +142,33 @@ module "firezone_kube" {
 }
 ```
 
+## Device configuration
+
+Owner decision (garuda/firezone#71, 2026-12-21): *unprivileged users cannot
+configure devices in the portal and get the site-managed defaults; admins keep
+device configuration, with the MTU capped at the site MTU; advanced users may
+override settings locally in their WireGuard client, which is out of Firezone's
+scope.*
+
+- **Unprivileged users** (`ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION=false`, a
+  chart constant) cannot configure devices. Their devices always use the
+  site-managed defaults: MTU (`mtu_policy.effective_mtu`, as
+  `DEFAULT_CLIENT_MTU`), DNS, endpoint, AllowedIPs and persistent keepalive.
+- **Admins** keep device configuration. An explicit device MTU (Use Default MTU
+  = No) must be set and at most the site MTU. A Postgres trigger refuses
+  anything else, so no such config is issued
+  ([workaround register](../docs/workarounds.md#device-mtu-guard-a-postgres-trigger-on-firezones-devices-table):
+  how it works, removal SQL, rollback).
+- **Local overrides.** A user may edit MTU, DNS and the like in their own
+  WireGuard client. That is outside Firezone and not enforced by it.
+- **Existing devices.** The settings only decide which values *new* configs get;
+  configs already issued to clients do not change. A device that already
+  stores its own overrides keeps them, including unprivileged users' devices
+  (they just cannot edit them any more). The one exception: at every pod start,
+  a device with its own MTU that is above the site MTU or empty is set to the
+  site MTU. Devices on the default MTU follow `DEFAULT_CLIENT_MTU` the next time
+  their config is generated.
+
 ## Migrating from 3.x to 4.x
 
 This is a breaking upgrade: Firezone's secret material leaves Helm values

@@ -7,4 +7,6 @@ Terraform module + Helm chart + image for the Firezone VPN server in the Garuda 
 - Image: `ghcr.io/garuda-tunnel/garuda-firezone` (semver + `:latest` + `:sha-...`).
 - Runbooks: [`docs/operations/`](docs/operations/) (troubleshooting, client stale handshake, MSS clamp).
 
-See `kube/README.md` for module inputs/outputs and `AGENTS.md` for the FRR-sidecar reuse rule.
+Deliberate workarounds: [`docs/workarounds.md`](docs/workarounds.md).
+
+See `kube/README.md` for module inputs/outputs (including device configuration) and `AGENTS.md` for the FRR-sidecar reuse rule.

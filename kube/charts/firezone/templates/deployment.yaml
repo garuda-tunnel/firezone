@@ -75,12 +75,10 @@ spec:
         - name: clamp-ready
           emptyDir: {}
       initContainers:
-        # Installs the Postgres trigger that rejects a device MTU above the site
-        # ceiling (see files/garuda_device_mtu_guard.exs). Runs the release in
-        # eval mode only: bin/bootstrap (WireGuard interface) is not sourced.
-        # The ceiling is part of this pod template, and it also changes the
-        # checksum/env annotation, so a policy change always rolls the pod and
-        # this container re-applies it.
+        # Deliberate workaround, see docs/workarounds.md (why, lifecycle,
+        # rollback: the trigger outlives this container). Runs
+        # files/garuda_device_mtu_guard.exs in eval mode only: bin/bootstrap
+        # (WireGuard interface) is not sourced.
         - name: device-mtu-guard
           image: {{ .Values.images.firezone | default (printf "ghcr.io/garuda-tunnel/garuda-firezone:%s" .Chart.Version) | quote }}
           imagePullPolicy: IfNotPresent

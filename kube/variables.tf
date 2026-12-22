@@ -303,7 +303,7 @@ variable "configmaps" {
 variable "chart_version" {
   description = "Pinned OCI chart and owned image version (exact semver). Bumped in lockstep with Chart.yaml by CI."
   type        = string
-  default     = "6.0.2" # x-release-version
+  default     = "6.0.3" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))
@@ -312,7 +312,7 @@ variable "chart_version" {
 }
 
 variable "mtu_policy" {
-  description = "Site MTU/MSS policy. site_mtu derives effective_mtu and fixed_mss; otherwise effective_mtu and fixed_mss must be supplied explicitly. effective_mtu is also the MTU of wg-firezone and the default MTU of generated client configs (DEFAULT_CLIENT_MTU). Guarantees: unprivileged users cannot configure devices (ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION=false), so their devices always get the site defaults (MTU, DNS, endpoint, AllowedIPs, keepalive). An admin who sets a device MTU (Use Default MTU = No) must give one of at most effective_mtu: a Postgres trigger (garuda_guard_device_mtu, installed by the pod's device-mtu-guard init container on every start) rejects an empty or higher value with SQLSTATE 23514 before any client config is rendered, so such a config is never issued (the admin sees an error, not a validation message). A lower explicit MTU is allowed. At every start, existing devices with an empty or higher MTU are set to effective_mtu; devices already lowered are not raised when the policy later grows."
+  description = "Site MTU/MSS policy. site_mtu derives effective_mtu and fixed_mss; otherwise effective_mtu and fixed_mss must be supplied explicitly. effective_mtu is also the MTU of wg-firezone and the default MTU of generated client configs (DEFAULT_CLIENT_MTU). Unprivileged users cannot configure devices (ALLOW_UNPRIVILEGED_DEVICE_CONFIGURATION=false) and get the site defaults (MTU, DNS, endpoint, AllowedIPs, keepalive); admins can, but a device MTU of their own must be set and at most effective_mtu: a Postgres trigger (workaround register docs/workarounds.md, installed by the device-mtu-guard init container on every pod start) refuses anything else with SQLSTATE 23514, so the admin sees an error and no config is issued. Existing devices keep their stored overrides, except that an explicit MTU above effective_mtu or empty is set to effective_mtu at every start (a lower one is kept). Users may still change settings in their own WireGuard client; Firezone does not control that."
   nullable    = false
 
   type = object({
