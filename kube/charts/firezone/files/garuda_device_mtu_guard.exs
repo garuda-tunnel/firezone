@@ -7,6 +7,9 @@
 # stored row would not change the config the user receives. A lower explicit
 # MTU is allowed. Rows using the default are never touched.
 #
+# Dollar quoting uses a named tag: the file is a container arg, and Kubernetes
+# turns a doubled dollar sign in args into a single one.
+#
 # The ceiling is bound to an integer first, so the only thing interpolated
 # into the DDL below (Postgres takes no bind parameters in DDL) is a number.
 ceiling = "GARUDA_DEVICE_MTU_CEILING" |> System.fetch_env!() |> String.to_integer()
@@ -17,7 +20,7 @@ FzHttp.Release.migrate()
 statements = [
   """
   CREATE OR REPLACE FUNCTION garuda_guard_device_mtu() RETURNS trigger
-  LANGUAGE plpgsql AS $$
+  LANGUAGE plpgsql AS $guard$
   BEGIN
     IF NEW.use_default_mtu IS FALSE AND (NEW.mtu IS NULL OR NEW.mtu > #{ceiling}) THEN
       RAISE EXCEPTION 'device MTU % is not allowed: the site MTU is %',
@@ -27,7 +30,7 @@ statements = [
     END IF;
     RETURN NEW;
   END
-  $$
+  $guard$
   """,
   """
   CREATE OR REPLACE TRIGGER garuda_guard_device_mtu

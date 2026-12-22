@@ -265,6 +265,11 @@ for pair in HOST:host PORT:port NAME:dbname USER:username PASSWORD:password; do
     || { echo "FAIL: device-mtu-guard DATABASE_${pair%%:*} must reference postgres-app/${pair#*:}: ${actual}" >&2; exit 1; }
 done
 
+# The script is a container arg: Kubernetes collapses `$$` to `$` there, which breaks
+# dollar-quoted SQL ("syntax error at or near $"). It must not contain `$$`.
+[[ "$(guard '.args[0]' | grep -c '\$\$' || true)" == "0" ]] \
+  || { echo "FAIL: device-mtu-guard args contain \$\$ (Kubernetes rewrites it to \$)" >&2; exit 1; }
+
 # The pod must roll when the ceiling changes so the container re-applies it.
 guard_default="$(helm template firezone "${CHART_DIR}" --namespace garuda -f "${SCRIPT_DIR}/values-default.yaml" --set wireguardMtu=1280 \
   | yq 'select(.kind == "Deployment")' | yq '.spec.template | [.metadata.annotations."checksum/env", (.spec.initContainers | tojson(0))] | tojson(0)')"
